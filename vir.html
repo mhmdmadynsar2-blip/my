@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SYSTEM DIAGNOSTIC</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Courier New", Courier, monospace;
+    }
+
+    body {
+      background-color: #050505;
+      color: #00ff41;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    canvas#matrixCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.35;
+    }
+
+    .terminal {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 680px;
+      background: rgba(11, 15, 12, 0.92);
+      border: 1px solid #00ff41;
+      box-shadow: 0 0 28px rgba(0, 255, 65, 0.28);
+      border-radius: 10px;
+      padding: 24px;
+      backdrop-filter: blur(3px);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(0, 255, 65, 0.3);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #ff3b3b;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .blink {
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+
+    h1 {
+      color: #ff3b3b;
+      font-size: 20px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .countdown-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 59, 59, 0.1);
+      border: 1px solid rgba(255, 59, 59, 0.55);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      color: #ff6b6b;
+      font-size: 13px;
+    }
+
+    .countdown-timer {
+      font-size: 18px;
+      font-weight: bold;
+      color: #ffffff;
+      background: #2b0909;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #ff3b3b;
+      letter-spacing: 1px;
+    }
+
+    .controls-panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 22, 17, 0.92);
+      border: 1px solid rgba(0, 255, 65, 0.28);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: #c8ffd2;
+    }
+
+    .controls-panel.hidden {
+      display: none;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select,
+    button.toggle-btn {
+      background: #08100a;
+      color: #00ff41;
+      border: 1px solid #00ff41;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    button.toggle-btn.off {
+      color: #ff8080;
+      border-color: #ff3b3b;
+      background: #1b0909;
+    }
+
+    .logs {
+      background: rgba(5, 7, 6, 0.94);
+      border: 1px solid rgba(0, 255, 65, 0.22);
+      border-radius: 6px;
+      padding: 14px;
+      min-height: 190px;
+      font-size: 13px;
+      line-height: 1.85;
+      margin-bottom: 16px;
+      color: #8aff9c;
+    }
+
+    .progress-box {
+      width: 100%;
+      height: 14px;
+      background: #141a15;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #00ff41;
+      margin-bottom: 10px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff3b3b, #ff9900, #00ff41);
+      transition: width 0.25s ease;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #ccc;
+    }
+
+    .toast-stack {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 320px;
+    }
+
+    .toast-item {
+      background: rgba(16, 12, 12, 0.95);
+      border-right: 4px solid #ff3b3b;
+      border-top: 1px solid rgba(255, 59, 59, 0.4);
+      border-bottom: 1px solid rgba(255, 59, 59, 0.4);
+      border-left: 1px solid rgba(255, 59, 59, 0.4);
+      color: #ffd6d6;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.5;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      animation: slideIn 0.25s ease;
+    }
+
+    .toast-title {
+      color: #ff5c5c;
+      font-weight: bold;
+      margin-bottom: 3px;
+      display: block;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="matrixCanvas"></canvas>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <div class="terminal">
+    <div class="header">
+      <span>ROOT@SESSION:~#</span>
+      <div class="header-actions">
+        <button type="button" class="toggle-btn" id="panelVisibilityBtn">إخفاء التحكم (H)</button>
+        <span class="blink">● ACTIVE PROCESS</span>
+      </div>
+    </div>
+
+    <h1>⚠️ تحذير أمني: محاولة وصول غير مصرح بها</h1>
+
+    <div class="countdown-box">
+      <span>مؤقت دورة الفحص الحالية:</span>
+      <span class="countdown-timer" id="countdown">00:30</span>
+    </div>
+
+    <div class="controls-panel" id="controlsPanel">
+      <div class="control-group">
+        <label for="speedSelect">سرعة العداد:</label>
+        <select id="speedSelect">
+          <option value="2000">بطيء (2.0 ثانية)</option>
+          <option value="1000" selected>عادي (1.0 ثانية)</option>
+          <option value="500">سريع (0.5 ثانية)</option>
+          <option value="250">سريع جداً (0.25 ثانية)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <span>إشعارات النظام:</span>
+        <button type="button" class="toggle-btn" id="alertsToggle">مفعّلة</button>
+        <button type="button" class="toggle-btn" id="triggerAlertBtn">إرسال إشعار</button>
+      </div>
+    </div>
+
+    <div class="logs" id="logs"></div>
+
+    <div class="progress-box">
+      <div class="progress-bar" id="bar"></div>
+    </div>
+
+    <div class="status-row">
+      <span id="currentTask">جاري فحص الجلسة...</span>
+      <span id="percent">0%</span>
+    </div>
+  </div>
+
+  <script>
+    // تأثير Matrix في الخلفية
+    const canvas = document.getElementById("matrixCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const chars = "01ABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&*";
+    const fontSize = 15;
+    let columns = 0;
+    let drops = [];
+
+    function resizeMatrix() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array.from({ length: columns }, () => Math.random() * -50);
+    }
+
+    resizeMatrix();
+    window.addEventListener("resize", resizeMatrix);
+
+    function drawMatrix() {
+      ctx.fillStyle = "rgba(5, 5, 5, 0.08)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#00ff41";
+      ctx.font = fontSize + "px monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = chars[Math.floor(Math.random() * chars.length)];
+        const x = i * fontSize;
+        const y = drops[i] * fontSize;
+
+        ctx.fillText(text, x, y);
+
+        if (y > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    }
+
+    setInterval(drawMatrix, 45);
+
+    // صوت تنبيه خفيف باستخدام Web Audio API
+    let audioCtx = null;
+    let soundEnabled = false;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      soundEnabled = true;
+    }
+
+    document.addEventListener("click", unlockAudio, { once: true });
+    document.addEventListener("touchstart", unlockAudio, { once: true });
+    document.addEventListener("keydown", unlockAudio, { once: true });
+
+    function playSoftBeep(freq = 740, duration = 0.08) {
+      if (!soundEnabled || !audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+      gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    // إخفاء وإظهار لوحة التحكم بالزر أو بمفتاح H
+    const panelVisibilityBtn = document.getElementById("panelVisibilityBtn");
+    const controlsPanel = document.getElementById("controlsPanel");
+    let panelVisible = true;
+
+    function toggleControlPanel() {
+      unlockAudio();
+      panelVisible = !panelVisible;
+      controlsPanel.classList.toggle("hidden", !panelVisible);
+      panelVisibilityBtn.textContent = panelVisible ? "إخفاء التحكم (H)" : "إظهار التحكم (H)";
+      playSoftBeep(panelVisible ? 760 : 580, 0.06);
+    }
+
+    panelVisibilityBtn.addEventListener("click", toggleControlPanel);
+
+    document.addEventListener("keydown", (event) => {
+      const tag = event.target && event.target.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (event.key && event.key.toLowerCase() === "h") {
+        event.preventDefault();
+        toggleControlPanel();
+      }
+    });
+
+    // عداد تنازلي قابل للتحكم في السرعة
+    const countdownEl = document.getElementById("countdown");
+    const speedSelect = document.getElementById("speedSelect");
+    let secondsLeft = 30;
+    let countdownInterval = null;
+
+    function updateCountdownDisplay() {
+      const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+      const secs = String(secondsLeft % 60).padStart(2, "0");
+      countdownEl.textContent = `${mins}:${secs}`;
+    }
+
+    function startCountdownLoop() {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+      }
+      const delay = Number(speedSelect.value) || 1000;
+      countdownInterval = setInterval(() => {
+        if (secondsLeft > 0) {
+          secondsLeft--;
+        } else {
+          secondsLeft = 30;
+        }
+        updateCountdownDisplay();
+      }, delay);
+    }
+
+    speedSelect.addEventListener("change", () => {
+      unlockAudio();
+      startCountdownLoop();
+      playSoftBeep(700, 0.06);
+    });
+
+    updateCountdownDisplay();
+    startCountdownLoop();
+
+    // إشعارات نظام قابلة للتفعيل والإيقاف والإطلاق اليدوي
+    const toastStack = document.getElementById("toastStack");
+    const alertsToggle = document.getElementById("alertsToggle");
+    const triggerAlertBtn = document.getElementById("triggerAlertBtn");
+
+    let alertsEnabled = true;
+    let alertIndex = 0;
+
+    const alerts = [
+      { title: "تنبيه الشبكة", body: "تم رصد استعلام نشط على المنفذ 443." },
+      { title: "فحص الجلسة", body: "جاري مراجعة حالة الاتصال الحالية بالمتصفح." },
+      { title: "مراقبة العمليات", body: "تم تسجيل تحديث جديد في سجل التشخيص." },
+      { title: "حالة النظام", body: "المؤقت يعمل وجاري إعادة فحص المسارات." }
+    ];
+
+    function pushAlertToast(force = false) {
+      if (!alertsEnabled && !force) return;
+
+      const item = alerts[alertIndex % alerts.length];
+      alertIndex++;
+
+      const toast = document.createElement("div");
+      toast.className = "toast-item";
+      toast.innerHTML = `<span class="toast-title">${item.title}</span><span>${item.body}</span>`;
+
+      toastStack.appendChild(toast);
+      playSoftBeep(820, 0.07);
+
+      if (toastStack.children.length > 3) {
+        toastStack.removeChild(toastStack.firstChild);
+      }
+
+      setTimeout(() => {
+        if (toast.parentElement) {
+          toast.remove();
+        }
+      }, 4200);
+    }
+
+    alertsToggle.addEventListener("click", () => {
+      unlockAudio();
+      alertsEnabled = !alertsEnabled;
+      alertsToggle.textContent = alertsEnabled ? "مفعّلة" : "متوقفة";
+      alertsToggle.classList.toggle("off", !alertsEnabled);
+      if (!alertsEnabled) {
+        toastStack.innerHTML = "";
+      }
+    });
+
+    triggerAlertBtn.addEventListener("click", () => {
+      unlockAudio();
+      pushAlertToast(true);
+    });
+
+    setInterval(() => pushAlertToast(false), 3600);
+
+    // محاكاة الفحص المستمر
+    const steps = [
+      "فتح قناة الاتصال بالمنفذ 443...",
+      "قراءة بيانات الجلسة النشطة...",
+      "فحص الكوكيز والذاكرة المؤقتة...",
+      "تحليل مسارات النظام...",
+      "تجهيز حزمة البيانات...",
+      "جاري إعادة المحاولة..."
+    ];
+
+    const logsEl = document.getElementById("logs");
+    const barEl = document.getElementById("bar");
+    const percentEl = document.getElementById("percent");
+    const taskEl = document.getElementById("currentTask");
+
+    let index = 0;
+    let progress = 0;
+
+    function addLine(text) {
+      const p = document.createElement("div");
+      p.textContent = "> " + text;
+      logsEl.appendChild(p);
+      if (logsEl.children.length > 7) {
+        logsEl.removeChild(logsEl.firstChild);
+      }
+    }
+
+    setInterval(() => {
+      const currentStep = steps[index % steps.length];
+      addLine(currentStep);
+      taskEl.textContent = currentStep;
+      index++;
+
+      progress += 17;
+      if (progress > 100) progress = 12;
+
+      barEl.style.width = progress + "%";
+      percentEl.textContent = progress + "%";
+
+      playSoftBeep(progress >= 80 ? 880 : 620, 0.08);
+    }, 950);
+  </script>
+</body>
+</html>
